@@ -565,6 +565,9 @@ export default function AdminMessageConsole() {
                   <span className="text-[12px] leading-5 text-primary">{selfTestTip}</span>
                 )}
               </div>
+              <p className="mt-1 text-[12px] leading-5 text-text-tertiary">
+                无 API Key 时使用本地规则兜底，也能完成识别与写入验证。
+              </p>
               <textarea
                 value={selfTestMessage}
                 onChange={(event) => setSelfTestMessage(event.target.value)}

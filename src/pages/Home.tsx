@@ -2752,6 +2752,14 @@ type ArrangementMock = {
 };
 
 const arrangementsStorageKey = "arkme-demo.arrangements";
+type ArrangementFilter = "all" | "pending" | "later" | "done";
+
+const arrangementFilters: Array<{ key: ArrangementFilter; label: string }> = [
+  { key: "all", label: "全部" },
+  { key: "pending", label: "待确认" },
+  { key: "later", label: "以后再说" },
+  { key: "done", label: "已完成" },
+];
 
 const arrangementMocks: ArrangementMock[] = [
   {
@@ -2831,6 +2839,7 @@ function ArrangementsPreview({ onBack }: { onBack: () => void }) {
   const [showCreateSheet, setShowCreateSheet] = React.useState(false);
   const [actionTip, setActionTip] = React.useState("");
   const [arrangements, setArrangements] = React.useState(getInitialArrangements);
+  const [activeFilter, setActiveFilter] = React.useState<ArrangementFilter>("all");
   const [createForm, setCreateForm] = React.useState({
     title: "",
     time: "",
@@ -2841,6 +2850,9 @@ function ArrangementsPreview({ onBack }: { onBack: () => void }) {
   const [selectedArrangementId, setSelectedArrangementId] = React.useState<string | null>(null);
   const selectedArrangement =
     arrangements.find((item) => item.id === selectedArrangementId) ?? null;
+  const filteredArrangements = arrangements.filter((item) =>
+    matchesArrangementFilter(item, activeFilter)
+  );
 
   const handleCreateClick = () => {
     setShowCreateSheet(true);
@@ -2969,6 +2981,9 @@ function ArrangementsPreview({ onBack }: { onBack: () => void }) {
               <p className="mt-1 text-[13px] leading-5 text-text-muted">
                 不催促，只帮你轻轻收好
               </p>
+              <p className="mt-2 text-[13px] leading-5 text-text">
+                从快记和对话里，帮你收好了 {arrangements.length} 件未来事项。
+              </p>
             </div>
             <span className="rounded-full bg-primary-soft px-3 py-1 text-[12px] font-semibold leading-5 text-primary">
               {arrangements.length} 件
@@ -2976,12 +2991,38 @@ function ArrangementsPreview({ onBack }: { onBack: () => void }) {
           </div>
         </section>
 
-        <h2 className="mt-5 px-1 text-[15px] font-bold leading-6 text-text">
-          全部安排
-        </h2>
+        <div className="mt-5 flex items-center justify-between gap-3 px-1">
+          <h2 className="text-[15px] font-bold leading-6 text-text">
+            全部安排
+          </h2>
+          <span className="text-[12px] leading-5 text-text-tertiary">
+            {filteredArrangements.length} 件
+          </span>
+        </div>
+
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {arrangementFilters.map((filter) => {
+            const active = activeFilter === filter.key;
+            return (
+              <button
+                key={filter.key}
+                type="button"
+                className={cn(
+                  "shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-semibold leading-4 transition active:scale-[0.97]",
+                  active
+                    ? "border-primary bg-primary-soft text-primary"
+                    : "border-border-light bg-surface text-text-muted"
+                )}
+                onClick={() => setActiveFilter(filter.key)}
+              >
+                {filter.label}
+              </button>
+            );
+          })}
+        </div>
 
         <div className="mt-4 space-y-3">
-          {arrangements.map((item) => (
+          {filteredArrangements.map((item) => (
             <button
               key={item.title}
               type="button"
@@ -3006,6 +3047,9 @@ function ArrangementsPreview({ onBack }: { onBack: () => void }) {
                   </h2>
                   <p className="mt-1 text-[13px] leading-5 text-text-muted">
                     {item.meta}
+                  </p>
+                  <p className="mt-3 border-t border-border-light pt-3 text-[12px] leading-5 text-text-tertiary">
+                    {getArrangementAiHint(item)}
                   </p>
                 </div>
                 <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-fill-4 text-primary">
@@ -3112,8 +3156,6 @@ function ArrangementDetail({
     ["相关人", arrangement.people],
     ["地点", arrangement.location],
     ["来源", arrangement.source],
-    ["来源内容", arrangement.sourceContent],
-    ["AI 判断理由", arrangement.aiReason],
   ];
 
   return (
@@ -3166,6 +3208,15 @@ function ArrangementDetail({
             </div>
           ))}
         </section>
+
+        <section className="mt-3 rounded-[24px] bg-surface px-4 py-4 shadow-[var(--shadow-sm)]">
+          <DetailTextBlock title="来源内容" body={arrangement.sourceContent} />
+          <DetailTextBlock title="AI 判断理由" body={arrangement.aiReason} />
+          <DetailTextBlock
+            title="我可以帮你做什么"
+            body="先帮你把这件事留在安排里。你可以标记完成、先放一放，或下一轮再补充新的时间。"
+          />
+        </section>
       </div>
 
       <div className="shrink-0 border-t border-border-light bg-bg px-4 pb-4 pt-3">
@@ -3182,6 +3233,33 @@ function ArrangementDetail({
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+function matchesArrangementFilter(item: ArrangementMock, filter: ArrangementFilter) {
+  if (filter === "all") return true;
+  if (filter === "later") return item.status === "以后再说";
+  if (filter === "done") return item.status === "已完成";
+  return item.status !== "以后再说" && item.status !== "已完成";
+}
+
+function getArrangementAiHint(item: ArrangementMock) {
+  if (item.source === "手动创建") {
+    return "你手动收进来的一件事，先放在安排里，之后可以继续补全上下文。";
+  }
+  return `AI 判断：${item.aiReason}`;
+}
+
+function DetailTextBlock({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="border-b border-border-light py-3 first:pt-0 last:border-b-0 last:pb-0">
+      <p className="text-[13px] font-semibold leading-5 text-text">
+        {title}
+      </p>
+      <p className="mt-1 text-[14px] leading-6 text-text-muted">
+        {body}
+      </p>
     </div>
   );
 }

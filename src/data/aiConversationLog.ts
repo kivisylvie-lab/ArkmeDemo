@@ -802,4 +802,25 @@ export const aiConversationLogEntries: AiConversationLogEntry[] = [
       "未执行云端上传：缺少 `CODEX_INTERVIEW_CANDIDATE_UID` 和 `CODEX_INTERVIEW_EXAM_KEY`",
     ],
   },
+  {
+    timestamp: "2026-05-16 13:27:25 CST (+0800)",
+    userInput:
+      "省 token 模式。当前 V0.2 已完成并已合并到 main，当前分支是 v0.3-polish-arrangements。只做 V0.3 体验打磨，不新增大功能、不重构、不新增依赖；优化安排模块近期关注 AI 总结、全部安排筛选胶囊、安排卡片底部 AI 判断、详情页文案层级，以及 /sendtest 安排 AI 自测兜底说明；不做底部 Tab、真实 API、提醒推送；不运行 pnpm lint/build；按规则更新候选人日志和 aiConversationLog，完成后简短说明修改文件和验证方法。",
+    aiFinalOutput:
+      "已完成 V0.3 体验打磨。修改文件：`src/pages/Home.tsx`、`src/pages/AdminMessageConsole.tsx`、`docs/codex-logs/candidate-sylviekivi-kivi-23872-20260516T035706-68779f66.md`、`src/data/aiConversationLog.ts`。验证方法：打开 `http://127.0.0.1:5173/`，进入「安排」页检查近期关注 AI 总结、全部/待确认/以后再说/已完成筛选、卡片底部 AI 判断和详情页三段文案；打开 `http://127.0.0.1:5173/sendtest` 检查「安排 AI 自测」说明文案。按要求未运行 `pnpm lint/build`。",
+    changedFiles: [
+      "src/pages/Home.tsx",
+      "src/pages/AdminMessageConsole.tsx",
+      "docs/codex-logs/candidate-sylviekivi-kivi-23872-20260516T035706-68779f66.md",
+      "src/data/aiConversationLog.ts",
+    ],
+    verification: [
+      "已确认上一轮 V0.2 记录存在于当前候选人个人 Markdown 日志和 `src/data/aiConversationLog.ts`",
+      "已通过 `git diff -- src/pages/Home.tsx src/pages/AdminMessageConsole.tsx` 自查改动范围",
+      "已通过 `Select-String` 检查新增筛选、AI 总结、详情层级和 /sendtest 说明文案落点",
+      "`pnpm verify:codex-log` 未执行成功：当前终端无法识别 `pnpm`",
+      "未运行 `pnpm lint` / `pnpm build`，按用户要求跳过",
+      "未执行云端上传：缺少 `CODEX_INTERVIEW_CANDIDATE_UID` 和 `CODEX_INTERVIEW_EXAM_KEY`",
+    ],
+  },
 ];
