@@ -330,6 +330,7 @@ function shouldRequestBrowserNotificationPermission() {
 export default function Home({ currentPage, onNavigate }: HomeProps) {
   const { t } = usePreferences();
   const [showSearch, setShowSearch] = React.useState(false);
+  const [showArrangements, setShowArrangements] = React.useState(false);
   const [showMenu, setShowMenu] = React.useState(false);
   const [showAnswerGuide, setShowAnswerGuide] = React.useState(false);
   const [showAiConversation, setShowAiConversation] = React.useState(false);
@@ -1160,6 +1161,10 @@ export default function Home({ currentPage, onNavigate }: HomeProps) {
       );
     }
 
+    if (showArrangements) {
+      return <ArrangementsPreview onBack={() => setShowArrangements(false)} />;
+    }
+
     if (currentPage === "mine") {
       return (
         <MinePreview
@@ -1178,7 +1183,7 @@ export default function Home({ currentPage, onNavigate }: HomeProps) {
       <div className="flex h-full flex-col bg-bg">
         <MobileHeader
           onMenuClick={() => setShowMenu(true)}
-          onSearchClick={() => setShowSearch(true)}
+          onArrangementsClick={() => setShowArrangements(true)}
           unreadCount={unreadAiConversationCount + unreadTestConversationCount}
         />
         {homeMessagePreview && (
@@ -1208,7 +1213,7 @@ export default function Home({ currentPage, onNavigate }: HomeProps) {
       mainPane={
         <div className="relative flex min-h-0 flex-1 flex-col">
           <main className="min-h-0 flex-1 overflow-hidden">{renderMainContent()}</main>
-          {!recordDetail && !showSearch && !showAnswerGuide && !showAiConversation && !showSendToSelf && !showTestConversation && !settingsView && (
+          {!recordDetail && !showSearch && !showArrangements && !showAnswerGuide && !showAiConversation && !showSendToSelf && !showTestConversation && !settingsView && (
             <MobileBottomNavigation currentPage={currentPage} onNavigate={onNavigate} />
           )}
           <MobileSideDrawer
@@ -1667,11 +1672,11 @@ function buildSearchTopicGroups(records: RecordItem[], t: (key: string) => strin
 
 function MobileHeader({
   onMenuClick,
-  onSearchClick,
+  onArrangementsClick,
   unreadCount,
 }: {
   onMenuClick: () => void;
-  onSearchClick: () => void;
+  onArrangementsClick: () => void;
   unreadCount: number;
 }) {
   const { appIcon, resolvedTheme, t } = usePreferences();
@@ -1708,27 +1713,28 @@ function MobileHeader({
         <button
           type="button"
           className="flex h-10 w-10 items-center justify-center rounded-full text-text transition hover:bg-hover-overlay active:scale-[0.96]"
-          onClick={onSearchClick}
-          aria-label={t("search.label")}
+          onClick={onArrangementsClick}
+          aria-label="打开安排"
         >
           <svg
             width="24"
             height="24"
-            viewBox="0 0 25 24"
+            viewBox="0 0 24 24"
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
             aria-hidden="true"
           >
             <path
-              fillRule="evenodd"
-              clipRule="evenodd"
-              d="M11.0969 19.0453C14.9754 19.0453 18.1196 15.9012 18.1196 12.0227C18.1196 8.14416 14.9754 5 11.0969 5C7.21838 5 4.07422 8.14416 4.07422 12.0227C4.07422 15.9012 7.21838 19.0453 11.0969 19.0453ZM11.0969 21.0453C16.08 21.0453 20.1196 17.0058 20.1196 12.0227C20.1196 7.03959 16.08 3 11.0969 3C6.11381 3 2.07422 7.03959 2.07422 12.0227C2.07422 17.0058 6.11381 21.0453 11.0969 21.0453Z"
-              fill="currentColor"
+              d="M7 3v3M17 3v3M4.5 9h15M6.5 5h11A2.5 2.5 0 0 1 20 7.5v10A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-10A2.5 2.5 0 0 1 6.5 5Z"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             />
             <path
-              d="M16.8203 17.8184L19.7295 20.7282"
+              d="M8 13h.01M12 13h.01M16 13h.01M8 16h.01M12 16h.01"
               stroke="currentColor"
-              strokeWidth="2"
+              strokeWidth="2.4"
               strokeLinecap="round"
             />
           </svg>
@@ -2726,6 +2732,454 @@ function InsightPreview() {
             {t("insight.emptyTitle")}
           </p>
           <p className="mt-1 text-xs text-text-muted">{t("insight.emptyDesc")}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type ArrangementMock = {
+  id: string;
+  title: string;
+  status: string;
+  time: string;
+  people: string;
+  location: string;
+  source: string;
+  meta: string;
+  sourceContent: string;
+  aiReason: string;
+};
+
+const arrangementsStorageKey = "arkme-demo.arrangements";
+
+const arrangementMocks: ArrangementMock[] = [
+  {
+    id: "hospital",
+    title: "后天去一趟医院",
+    status: "近期关注",
+    time: "后天",
+    people: "我",
+    location: "医院",
+    source: "快记沉淀",
+    meta: "和健康、地点有关",
+    sourceContent: "后天去一趟医院",
+    aiReason: "内容包含明确的未来时间和地点，适合沉淀为一条需要后续处理的安排。",
+  },
+  {
+    id: "breakfast",
+    title: "明天来公司帮我带个早餐",
+    status: "待确认",
+    time: "明天",
+    people: "同事",
+    location: "公司",
+    source: "聊天沉淀",
+    meta: "和同事、公司有关",
+    sourceContent: "明天来公司帮我带个早餐，我回复：好的。",
+    aiReason: "对话里出现了他人请求、明天、公司和带早餐，判断为和人有关的未来事项。",
+  },
+  {
+    id: "items",
+    title: "帮我带 A/B/C/D/E",
+    status: "待整理",
+    time: "待确认",
+    people: "群聊成员",
+    location: "未提及",
+    source: "群聊沉淀",
+    meta: "多个物品归在同一件安排里",
+    sourceContent: "连续对话中提到帮忙带 A、B、C、D、E 几个物品。",
+    aiReason: "多条相近消息都指向同一个带物品事项，先合并为一条安排，避免拆成多条压力列表。",
+  },
+];
+
+function getInitialArrangements(): ArrangementMock[] {
+  if (typeof window === "undefined") return arrangementMocks;
+
+  const storedValue = window.localStorage.getItem(arrangementsStorageKey);
+  if (!storedValue) {
+    window.localStorage.setItem(arrangementsStorageKey, JSON.stringify(arrangementMocks));
+    return arrangementMocks;
+  }
+
+  try {
+    const parsed = JSON.parse(storedValue);
+    if (!Array.isArray(parsed)) return arrangementMocks;
+    const storedArrangements = parsed as Partial<ArrangementMock>[];
+    const mergedMocks = arrangementMocks.map((mock) => ({
+      ...mock,
+      ...(storedArrangements.find((item) => item.id === mock.id) ?? {}),
+    }));
+    const customArrangements = storedArrangements.filter(
+      (item): item is ArrangementMock =>
+        typeof item.id === "string" &&
+        !arrangementMocks.some((mock) => mock.id === item.id) &&
+        typeof item.title === "string"
+    );
+    return [...mergedMocks, ...customArrangements];
+  } catch {
+    return arrangementMocks;
+  }
+}
+
+function persistArrangements(arrangements: ArrangementMock[]) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(arrangementsStorageKey, JSON.stringify(arrangements));
+}
+
+function ArrangementsPreview({ onBack }: { onBack: () => void }) {
+  const [showCreateTip, setShowCreateTip] = React.useState(false);
+  const [showCreateSheet, setShowCreateSheet] = React.useState(false);
+  const [actionTip, setActionTip] = React.useState("");
+  const [arrangements, setArrangements] = React.useState(getInitialArrangements);
+  const [createForm, setCreateForm] = React.useState({
+    title: "",
+    time: "",
+    people: "",
+    location: "",
+    note: "",
+  });
+  const [selectedArrangementId, setSelectedArrangementId] = React.useState<string | null>(null);
+  const selectedArrangement =
+    arrangements.find((item) => item.id === selectedArrangementId) ?? null;
+
+  const handleCreateClick = () => {
+    setShowCreateSheet(true);
+  };
+
+  const updateCreateField = (key: keyof typeof createForm, value: string) => {
+    setCreateForm((current) => ({ ...current, [key]: value }));
+  };
+
+  const handleSaveArrangement = () => {
+    const title = createForm.title.trim();
+    if (!title) {
+      setShowCreateTip(true);
+      window.setTimeout(() => setShowCreateTip(false), 1800);
+      return;
+    }
+
+    const nextArrangement: ArrangementMock = {
+      id: `manual-${Date.now()}`,
+      title,
+      status: "待确认",
+      time: createForm.time.trim() || "待确认",
+      people: createForm.people.trim() || "未提及",
+      location: createForm.location.trim() || "未提及",
+      source: "手动创建",
+      meta: createForm.note.trim() || "手动补充的安排",
+      sourceContent: title,
+      aiReason: "由用户手动创建，暂不经过 AI 判断。",
+    };
+
+    setArrangements((current) => {
+      const next = [nextArrangement, ...current];
+      persistArrangements(next);
+      return next;
+    });
+    setCreateForm({ title: "", time: "", people: "", location: "", note: "" });
+    setShowCreateSheet(false);
+    setActionTip("已加入安排");
+    window.setTimeout(() => setActionTip(""), 1800);
+  };
+
+  const updateStatus = (status: string) => {
+    if (!selectedArrangement) return;
+    setArrangements((current) => {
+      const next = current.map((item) =>
+        item.id === selectedArrangement.id ? { ...item, status } : item
+      );
+      persistArrangements(next);
+      return next;
+    });
+    setActionTip(`已标记为${status}`);
+    window.setTimeout(() => setActionTip(""), 1800);
+  };
+
+  const handleAction = (label: string) => {
+    if (label === "完成") {
+      updateStatus("已完成");
+      return;
+    }
+    if (label === "以后再说") {
+      updateStatus("以后再说");
+      return;
+    }
+    setActionTip("下一轮支持重新安排时间");
+    window.setTimeout(() => setActionTip(""), 1800);
+  };
+
+  if (selectedArrangement) {
+    return (
+      <ArrangementDetail
+        arrangement={selectedArrangement}
+        actionTip={actionTip}
+        onAction={handleAction}
+        onBack={() => setSelectedArrangementId(null)}
+      />
+    );
+  }
+
+  return (
+    <div className="flex h-full flex-col bg-bg">
+      <header className="flex h-14 shrink-0 items-center border-b border-border-light bg-bg px-2">
+        <button
+          type="button"
+          className="flex h-10 w-10 items-center justify-center rounded-full text-text-muted transition hover:bg-hover-overlay active:scale-[0.96]"
+          onClick={onBack}
+          aria-label="返回快记"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M19 12H5M12 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <div className="ml-1 min-w-0">
+          <h1 className="truncate text-[17px] font-semibold leading-5 text-text">
+            安排
+          </h1>
+          <p className="mt-0.5 text-[11px] leading-4 text-text-tertiary">
+            从快记和对话里沉淀未来要做的事
+          </p>
+        </div>
+        <button
+          type="button"
+          className="ml-auto flex h-10 w-10 items-center justify-center rounded-full text-[24px] font-light leading-none text-text transition hover:bg-hover-overlay active:scale-[0.96]"
+          onClick={handleCreateClick}
+          aria-label="创建安排"
+        >
+          +
+        </button>
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {showCreateTip && (
+          <div className="mb-3 rounded-full bg-text px-4 py-2 text-center text-[13px] font-medium leading-5 text-bg shadow-[var(--shadow-sm)]">
+            先写下要安排的事
+          </div>
+        )}
+        {actionTip && (
+          <div className="mb-3 rounded-full bg-text px-4 py-2 text-center text-[13px] font-medium leading-5 text-bg shadow-[var(--shadow-sm)]">
+            {actionTip}
+          </div>
+        )}
+
+        <section className="rounded-[22px] bg-surface px-4 py-4 shadow-[var(--shadow-sm)]">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[22px] font-bold leading-7 text-text">近期关注</p>
+              <p className="mt-1 text-[13px] leading-5 text-text-muted">
+                不催促，只帮你轻轻收好
+              </p>
+            </div>
+            <span className="rounded-full bg-primary-soft px-3 py-1 text-[12px] font-semibold leading-5 text-primary">
+              {arrangements.length} 件
+            </span>
+          </div>
+        </section>
+
+        <h2 className="mt-5 px-1 text-[15px] font-bold leading-6 text-text">
+          全部安排
+        </h2>
+
+        <div className="mt-4 space-y-3">
+          {arrangements.map((item) => (
+            <button
+              key={item.title}
+              type="button"
+              className="w-full rounded-[22px] bg-surface px-4 py-4 text-left shadow-[var(--shadow-sm)] transition active:scale-[0.99]"
+              onClick={() => setSelectedArrangementId(item.id)}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-primary-soft px-2.5 py-1 text-[11px] font-semibold leading-4 text-primary">
+                      {item.time}
+                    </span>
+                    <span className="rounded-full bg-fill-4 px-2.5 py-1 text-[11px] font-semibold leading-4 text-text-muted">
+                      {item.status}
+                    </span>
+                    <span className="text-[12px] leading-4 text-text-tertiary">
+                      {item.source}
+                    </span>
+                  </div>
+                  <h2 className="mt-3 text-[17px] font-bold leading-6 text-text">
+                    {item.title}
+                  </h2>
+                  <p className="mt-1 text-[13px] leading-5 text-text-muted">
+                    {item.meta}
+                  </p>
+                </div>
+                <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-fill-4 text-primary">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M8 7V3M16 7V3M4 11h16M5 5h14v16H5z" />
+                  </svg>
+                </div>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+      {showCreateSheet && (
+        <ArrangementCreateSheet
+          form={createForm}
+          onChange={updateCreateField}
+          onClose={() => setShowCreateSheet(false)}
+          onSave={handleSaveArrangement}
+        />
+      )}
+    </div>
+  );
+}
+
+function ArrangementCreateSheet({
+  form,
+  onChange,
+  onClose,
+  onSave,
+}: {
+  form: { title: string; time: string; people: string; location: string; note: string };
+  onChange: (key: keyof typeof form, value: string) => void;
+  onClose: () => void;
+  onSave: () => void;
+}) {
+  const fields: Array<[keyof typeof form, string, string]> = [
+    ["title", "安排内容", "写下要安排的事"],
+    ["time", "时间", "例如：明天上午"],
+    ["people", "相关人", "例如：同事"],
+    ["location", "地点", "例如：公司"],
+    ["note", "备注", "补充一点上下文"],
+  ];
+
+  return (
+    <div className="absolute inset-0 z-50 flex flex-col justify-end">
+      <button
+        type="button"
+        className="absolute inset-0 bg-overlay-light"
+        onClick={onClose}
+        aria-label="关闭创建安排"
+      />
+      <section className="relative rounded-t-[28px] bg-bg px-4 pb-5 pt-4 shadow-[0_-10px_30px_rgba(0,0,0,0.14)]">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-[18px] font-bold leading-6 text-text">新安排</h2>
+          <button
+            type="button"
+            className="rounded-full px-3 py-1 text-[13px] font-medium text-text-muted"
+            onClick={onClose}
+          >
+            关闭
+          </button>
+        </div>
+        <div className="space-y-3">
+          {fields.map(([key, label, placeholder]) => (
+            <label key={key} className="block">
+              <span className="text-[12px] font-medium leading-4 text-text-tertiary">
+                {label}
+              </span>
+              <input
+                value={form[key]}
+                onChange={(event) => onChange(key, event.target.value)}
+                placeholder={placeholder}
+                className="mt-1 h-11 w-full rounded-[16px] border border-border-light bg-surface px-3 text-[14px] text-text outline-none placeholder:text-input-placeholder focus:border-primary"
+              />
+            </label>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="mt-5 h-12 w-full rounded-full bg-primary text-[15px] font-bold text-on-primary transition active:scale-[0.98]"
+          onClick={onSave}
+        >
+          保存
+        </button>
+      </section>
+    </div>
+  );
+}
+
+function ArrangementDetail({
+  actionTip,
+  arrangement,
+  onAction,
+  onBack,
+}: {
+  actionTip: string;
+  arrangement: ArrangementMock;
+  onAction: (label: string) => void;
+  onBack: () => void;
+}) {
+  const detailRows = [
+    ["状态", arrangement.status],
+    ["时间", arrangement.time],
+    ["相关人", arrangement.people],
+    ["地点", arrangement.location],
+    ["来源", arrangement.source],
+    ["来源内容", arrangement.sourceContent],
+    ["AI 判断理由", arrangement.aiReason],
+  ];
+
+  return (
+    <div className="flex h-full flex-col bg-bg">
+      <header className="flex h-14 shrink-0 items-center border-b border-border-light bg-bg px-2">
+        <button
+          type="button"
+          className="flex h-10 w-10 items-center justify-center rounded-full text-text-muted transition hover:bg-hover-overlay active:scale-[0.96]"
+          onClick={onBack}
+          aria-label="返回安排"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M19 12H5M12 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <h1 className="ml-1 truncate text-[17px] font-semibold leading-5 text-text">
+          安排详情
+        </h1>
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {actionTip && (
+          <div className="mb-3 rounded-full bg-text px-4 py-2 text-center text-[13px] font-medium leading-5 text-bg shadow-[var(--shadow-sm)]">
+            {actionTip}
+          </div>
+        )}
+
+        <section className="rounded-[24px] bg-surface px-4 py-5 shadow-[var(--shadow-sm)]">
+          <span className="rounded-full bg-primary-soft px-2.5 py-1 text-[11px] font-semibold leading-4 text-primary">
+            {arrangement.status}
+          </span>
+          <h2 className="mt-4 text-[24px] font-bold leading-8 text-text">
+            {arrangement.title}
+          </h2>
+          <p className="mt-2 text-[13px] leading-5 text-text-muted">
+            {arrangement.meta}
+          </p>
+        </section>
+
+        <section className="mt-3 rounded-[24px] bg-surface px-4 py-2 shadow-[var(--shadow-sm)]">
+          {detailRows.map(([label, value]) => (
+            <div
+              key={label}
+              className="border-b border-border-light py-3 last:border-b-0"
+            >
+              <p className="text-[12px] font-medium leading-4 text-text-tertiary">
+                {label}
+              </p>
+              <p className="mt-1 text-[15px] leading-6 text-text">{value}</p>
+            </div>
+          ))}
+        </section>
+      </div>
+
+      <div className="shrink-0 border-t border-border-light bg-bg px-4 pb-4 pt-3">
+        <div className="grid grid-cols-3 gap-2">
+          {["完成", "以后再说", "重新安排"].map((label) => (
+            <button
+              key={label}
+              type="button"
+              className="h-11 rounded-full bg-surface text-[13px] font-semibold text-text shadow-[var(--shadow-sm)] transition active:scale-[0.97]"
+              onClick={() => onAction(label)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
     </div>
