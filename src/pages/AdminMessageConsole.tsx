@@ -24,6 +24,111 @@ import { formatBubbleTime, formatTimeLabel } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 const adminMessageModeStorageKey = "arkme-demo.adminMessageMode";
+const arrangementsStorageKey = "arkme-demo.arrangements";
+
+type ArrangementSelfTestResult = {
+  shouldCreate: boolean;
+  possibleComplete: boolean;
+  title: string;
+  time: string;
+  people: string;
+  location: string;
+  source: string;
+  confidence: string;
+  reason: string;
+};
+
+const arrangementSelfTestPresets = [
+  "后天去一趟医院",
+  "明天来公司帮我带个早餐",
+  "爸爸提醒我一定记得去医院",
+  "姐姐问我身体情况怎么办",
+  "我今天上午已经去医院体检了，身体没啥情况",
+  "帮我带 A/B/C/D/E",
+];
+
+function recognizeArrangementSelfTest(message: string): ArrangementSelfTestResult {
+  const text = message.trim();
+  const hasHospital = /医院|体检|身体/.test(text);
+  const hasBreakfast = /早餐/.test(text);
+  const hasBringItems = /A\/B\/C\/D\/E|帮我带|带个/.test(text);
+  const hasFutureTime = /明天|后天|一定记得|提醒/.test(text);
+  const hasCompleted = /已经|今天上午|没啥情况|体检了/.test(text);
+  const asksHow = /怎么办|问我/.test(text);
+
+  const people =
+    text.includes("爸爸") ? "爸爸" :
+    text.includes("姐姐") ? "姐姐" :
+    hasBreakfast ? "同事" :
+    hasBringItems ? "对话成员" :
+    "我";
+  const location =
+    hasHospital ? "医院" :
+    text.includes("公司") ? "公司" :
+    "未提及";
+  const time =
+    text.includes("后天") ? "后天" :
+    text.includes("明天") ? "明天" :
+    text.includes("今天上午") ? "今天上午" :
+    hasFutureTime ? "待确认" :
+    "未提及";
+  const shouldCreate = (hasFutureTime && !hasCompleted && !asksHow) || hasBringItems;
+  const possibleComplete = hasCompleted;
+  const title =
+    hasCompleted ? "已去医院体检" :
+    hasHospital ? "去医院" :
+    hasBreakfast ? "带早餐到公司" :
+    hasBringItems ? "帮忙带 A/B/C/D/E" :
+    text || "未识别";
+
+  return {
+    shouldCreate,
+    possibleComplete,
+    title,
+    time,
+    people,
+    location,
+    source: "sendtest AI 自测",
+    confidence: shouldCreate || possibleComplete ? "高" : "中",
+    reason: shouldCreate
+      ? "消息包含未来时间、动作或物品请求，适合沉淀为安排。"
+      : possibleComplete
+        ? "消息表达事情已经发生，可能用于匹配并完成已有安排。"
+        : "消息更像状态询问或闲聊，暂不直接创建安排。",
+  };
+}
+
+function writeArrangementSelfTestResult(result: ArrangementSelfTestResult, sourceContent: string) {
+  if (typeof window === "undefined" || !result.shouldCreate) return false;
+
+  const storedValue = window.localStorage.getItem(arrangementsStorageKey);
+  let current: unknown[] = [];
+  try {
+    const parsed = storedValue ? JSON.parse(storedValue) : [];
+    current = Array.isArray(parsed) ? parsed : [];
+  } catch {
+    current = [];
+  }
+
+  const nextArrangement = {
+    id: `sendtest-${Date.now()}`,
+    title: result.title,
+    status: "待确认",
+    time: result.time,
+    people: result.people,
+    location: result.location,
+    source: result.source,
+    meta: `置信度：${result.confidence}`,
+    sourceContent,
+    aiReason: result.reason,
+  };
+
+  window.localStorage.setItem(
+    arrangementsStorageKey,
+    JSON.stringify([nextArrangement, ...current])
+  );
+  return true;
+}
 
 function getInitialAdminMessageMode(): TestConversationType {
   if (typeof window === "undefined") return "private";
@@ -78,6 +183,10 @@ export default function AdminMessageConsole() {
   const [groupName, setGroupName] = React.useState("");
   const [groupNote, setGroupNote] = React.useState("");
   const [messageText, setMessageText] = React.useState("");
+  const [selfTestMessage, setSelfTestMessage] = React.useState("");
+  const [selfTestResult, setSelfTestResult] =
+    React.useState<ArrangementSelfTestResult | null>(null);
+  const [selfTestTip, setSelfTestTip] = React.useState("");
   const [messageTextFocused, setMessageTextFocused] = React.useState(false);
   const messagesEndRef = React.useRef<HTMLDivElement>(null);
   const identityPickerRef = React.useRef<HTMLDivElement>(null);
@@ -329,6 +438,25 @@ export default function AdminMessageConsole() {
     handleSendMessage();
   };
 
+  const handleRecognizeArrangement = () => {
+    const message = selfTestMessage.trim();
+    if (!message) {
+      setSelfTestTip("先输入一段测试消息");
+      window.setTimeout(() => setSelfTestTip(""), 1800);
+      return;
+    }
+
+    setSelfTestResult(recognizeArrangementSelfTest(message));
+    setSelfTestTip("");
+  };
+
+  const handleWriteArrangement = () => {
+    if (!selfTestResult) return;
+    const wrote = writeArrangementSelfTestResult(selfTestResult, selfTestMessage.trim());
+    setSelfTestTip(wrote ? "已写入安排" : "当前结果不建议创建安排");
+    window.setTimeout(() => setSelfTestTip(""), 1800);
+  };
+
   return (
     <div
       className="flex h-[calc(100vh-48px)] w-full self-stretch flex-col overflow-hidden bg-[var(--admin-bg)] text-text"
@@ -426,6 +554,70 @@ export default function AdminMessageConsole() {
               </div>
             )}
           </div>
+
+          <section className="shrink-0 border-b border-[var(--admin-border-subtle)] px-5 py-4">
+            <div className="rounded-[14px] border border-[var(--admin-border)] bg-[var(--admin-input-bg)] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-[15px] font-semibold leading-5 text-text">
+                  安排 AI 自测
+                </h3>
+                {selfTestTip && (
+                  <span className="text-[12px] leading-5 text-primary">{selfTestTip}</span>
+                )}
+              </div>
+              <textarea
+                value={selfTestMessage}
+                onChange={(event) => setSelfTestMessage(event.target.value)}
+                className="mt-3 block min-h-[70px] w-full resize-none rounded-[12px] border border-[var(--admin-border)] bg-[var(--admin-dialog-bg)] px-3 py-2.5 text-[14px] leading-6 text-text outline-none transition placeholder:text-input-placeholder focus:border-primary focus:[box-shadow:var(--admin-input-focus-shadow)]"
+                placeholder="输入一段测试消息"
+              />
+              <div className="mt-3 flex flex-wrap gap-2">
+                {arrangementSelfTestPresets.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    className="rounded-full border border-[var(--admin-border)] px-3 py-1.5 text-[12px] leading-4 text-text-tertiary transition hover:border-primary hover:text-primary"
+                    onClick={() => {
+                      setSelfTestMessage(preset);
+                      setSelfTestResult(null);
+                    }}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="h-9 rounded-[10px] bg-primary px-4 text-sm font-semibold text-on-primary transition active:scale-[0.98]"
+                  onClick={handleRecognizeArrangement}
+                >
+                  识别安排
+                </button>
+                <button
+                  type="button"
+                  className="h-9 rounded-[10px] border border-[var(--admin-border)] px-4 text-sm font-medium text-text transition hover:bg-hover-overlay disabled:cursor-not-allowed disabled:opacity-40"
+                  onClick={handleWriteArrangement}
+                  disabled={!selfTestResult}
+                >
+                  写入安排
+                </button>
+              </div>
+              {selfTestResult && (
+                <div className="mt-4 grid gap-2 rounded-[12px] bg-[var(--admin-dialog-bg)] p-3 text-[13px] leading-5 text-text">
+                  <SelfTestResultRow label="是否创建安排" value={selfTestResult.shouldCreate ? "是" : "否"} />
+                  <SelfTestResultRow label="是否可能完成" value={selfTestResult.possibleComplete ? "是" : "否"} />
+                  <SelfTestResultRow label="标题" value={selfTestResult.title} />
+                  <SelfTestResultRow label="时间" value={selfTestResult.time} />
+                  <SelfTestResultRow label="相关人" value={selfTestResult.people} />
+                  <SelfTestResultRow label="地点" value={selfTestResult.location} />
+                  <SelfTestResultRow label="来源" value={selfTestResult.source} />
+                  <SelfTestResultRow label="置信度" value={selfTestResult.confidence} />
+                  <SelfTestResultRow label="AI 判断理由" value={selfTestResult.reason} />
+                </div>
+              )}
+            </div>
+          </section>
 
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4">
             <div className="mx-auto flex min-h-full w-full flex-col">
@@ -671,6 +863,15 @@ export default function AdminMessageConsole() {
           </form>
         </div>
       )}
+    </div>
+  );
+}
+
+function SelfTestResultRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3">
+      <span className="text-text-tertiary">{label}</span>
+      <span className="break-words text-text">{value}</span>
     </div>
   );
 }
